@@ -114,11 +114,14 @@ func (c *Sure) post(ctx context.Context, client *http.Client, account, date stri
 	return nil
 }
 
-// SyncSure posts any metal values Sure hasn't got yet.
-func (s *Service) SyncSure(ctx context.Context) {
-	if s.Sure == nil {
+// SyncSure posts any metal values Sure hasn't got yet. full re-sends the
+// whole history, so a backdated, edited or deleted item corrects past days too.
+func (s *Service) SyncSure(ctx context.Context, full bool) {
+	if s == nil || s.Sure == nil {
 		return
 	}
+	s.sureMu.Lock() // hourly and save-triggered syncs never overlap
+	defer s.sureMu.Unlock()
 	fail := func(err error) { log.Printf("sure sync: %v", err) }
 	portfolio, err := s.repo.GetPortfolioSummary(ctx)
 	if err != nil {
@@ -149,6 +152,9 @@ func (s *Service) SyncSure(ctx context.Context) {
 		if err != nil {
 			fail(err)
 			continue
+		}
+		if full {
+			after = ""
 		}
 		dates := sureDates(prices, first, after)
 		for _, d := range dates {
