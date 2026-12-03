@@ -40,7 +40,8 @@ type Service struct {
 	webhook string
 	client  *http.Client
 	// Sure, when set, receives each metal's daily value.
-	Sure *Sure
+	Sure   *Sure
+	sureMu sync.Mutex
 
 	mu        sync.Mutex
 	running   bool
@@ -180,7 +181,7 @@ func (s *Service) run(ctx context.Context, prompt string, tools []string) (strin
 func (s *Service) Schedule(ctx context.Context) {
 	check := func() {
 		s.CheckDrops(ctx)
-		s.SyncSure(ctx)
+		s.SyncSure(ctx, false)
 		month := PreviousMonth(time.Now())
 		exists, err := s.repo.ReportExists(ctx, month)
 		if err != nil || exists {
