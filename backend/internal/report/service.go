@@ -40,8 +40,9 @@ type Service struct {
 	webhook string
 	client  *http.Client
 	// Sure, when set, receives each metal's daily value.
-	Sure   *Sure
-	sureMu sync.Mutex
+	Sure                 *Sure
+	sureMu               sync.Mutex
+	sureQueued, sureFull bool // guarded by mu
 
 	mu        sync.Mutex
 	running   bool

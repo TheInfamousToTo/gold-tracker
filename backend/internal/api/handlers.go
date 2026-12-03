@@ -94,7 +94,7 @@ func (h *Handler) CreateItem(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, newItem)
-	go h.Reports.SyncSure(context.Background(), true)
+	h.Reports.RequestSureSync(true)
 }
 
 func (h *Handler) UpdateItem(c *gin.Context) {
@@ -120,7 +120,7 @@ func (h *Handler) UpdateItem(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, updatedItem)
-	go h.Reports.SyncSure(context.Background(), true)
+	h.Reports.RequestSureSync(true)
 }
 
 func (h *Handler) DeleteItem(c *gin.Context) {
@@ -135,7 +135,7 @@ func (h *Handler) DeleteItem(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"id": id, "deleted": true})
-	go h.Reports.SyncSure(context.Background(), true)
+	h.Reports.RequestSureSync(true)
 }
 
 // Portfolio
@@ -256,7 +256,7 @@ func (h *Handler) CreatePrice(c *gin.Context) {
 		}
 		c.JSON(http.StatusCreated, newPrice)
 		go h.AI.MaybeAutoGenerate(context.Background())
-		go h.Reports.SyncSure(context.Background(), false)
+		h.Reports.RequestSureSync(false)
 		return
 	}
 
@@ -278,7 +278,7 @@ func (h *Handler) CreatePrice(c *gin.Context) {
 
 	// Fire and forget: a fresh price may make a new signal due, but
 	// this write is n8n's, and AI trouble must never fail it.
-	go h.Reports.SyncSure(context.Background(), false)
+	h.Reports.RequestSureSync(false)
 	go h.AI.MaybeAutoGenerate(context.Background())
 }
 

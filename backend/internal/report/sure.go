@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/TheInfamousToTo/gold-tracker/backend/internal/model"
 )
@@ -122,6 +123,38 @@ func (s *Service) SyncSure(ctx context.Context, full bool) {
 	}
 	s.sureMu.Lock() // hourly and save-triggered syncs never overlap
 	defer s.sureMu.Unlock()
+	s.syncSure(ctx, full)
+}
+
+// RequestSureSync runs a sync in the background. Requests made while one is
+// already waiting merge into it, so a burst of saves costs at most one
+// extra sync rather than one goroutine each.
+func (s *Service) RequestSureSync(full bool) {
+	if s == nil || s.Sure == nil {
+		return
+	}
+	s.mu.Lock()
+	s.sureFull = s.sureFull || full
+	queued := s.sureQueued
+	s.sureQueued = true
+	s.mu.Unlock()
+	if queued {
+		return
+	}
+	go func() {
+		s.sureMu.Lock()
+		defer s.sureMu.Unlock()
+		s.mu.Lock()
+		full := s.sureFull
+		s.sureQueued, s.sureFull = false, false
+		s.mu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		s.syncSure(ctx, full)
+	}()
+}
+
+func (s *Service) syncSure(ctx context.Context, full bool) {
 	fail := func(err error) { log.Printf("sure sync: %v", err) }
 	portfolio, err := s.repo.GetPortfolioSummary(ctx)
 	if err != nil {
